@@ -1,0 +1,2 @@
+# Kernel architecture-specific code (GDT, IDT, PIC, PIT) will go here.
+# See implementation plan for Week 3-4 details.
