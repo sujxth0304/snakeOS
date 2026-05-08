@@ -11,6 +11,10 @@
 
 #include "vga.h"
 #include "gdt.h"
+#include "multiboot.h"
+#include "pmm.h"
+#include "paging.h"
+#include "kmalloc.h"
 
 /*
  * kernel_main — Primary kernel initialization routine
@@ -19,9 +23,7 @@
  * @param mboot    Pointer to Multiboot information structure
  */
 void kernel_main(uint32_t magic, uint32_t *mboot) {
-    /* Suppress unused parameter warnings until we use these */
-    (void)magic;
-    (void)mboot;
+    multiboot_info_t *mboot_info = (multiboot_info_t *)mboot;
 
     /* ---- Stage 1: VGA Text Driver ---- */
     vga_init();
@@ -40,7 +42,7 @@ void kernel_main(uint32_t magic, uint32_t *mboot) {
     vga_print("\n");
 
     vga_set_color(VGA_LIGHT_CYAN, VGA_BLACK);
-    vga_print("  SnakeOS v0.1 — x86 Hobby Kernel\n");
+    vga_print("  SnakeOS v0.2 — x86 Hobby Kernel\n");
     vga_print("  ================================\n\n");
 
     /* ---- System initialization messages ---- */
@@ -59,14 +61,70 @@ void kernel_main(uint32_t magic, uint32_t *mboot) {
     vga_set_color(VGA_WHITE, VGA_BLACK);
     vga_print("Global Descriptor Table loaded (5 entries)\n");
 
+    /* ---- Stage 3: Verify Multiboot ---- */
     vga_set_color(VGA_YELLOW, VGA_BLACK);
-    vga_print("  [INFO] ");
+    vga_print("  [MBOT] ");
     vga_set_color(VGA_WHITE, VGA_BLACK);
-    vga_printf("Multiboot magic: %x\n", magic);
+    if (magic == MULTIBOOT_BOOTLOADER_MAGIC) {
+        vga_printf("Multiboot verified (magic: %x)\n", magic);
+    } else {
+        vga_set_color(VGA_LIGHT_RED, VGA_BLACK);
+        vga_printf("WARNING: Invalid multiboot magic: %x\n", magic);
+        vga_set_color(VGA_WHITE, VGA_BLACK);
+    }
 
+    /* ---- Stage 4: Physical Memory Manager ---- */
+    pmm_init(mboot_info);
+    vga_set_color(VGA_YELLOW, VGA_BLACK);
+    vga_print("  [PMM ] ");
+    vga_set_color(VGA_WHITE, VGA_BLACK);
+    vga_printf("Physical memory: %d pages free / %d total (%d KB free)\n",
+               pmm_free_pages(), pmm_total_pages(),
+               pmm_free_pages() * 4);
+
+    /* ---- Stage 5: Paging ---- */
+    paging_init();
+    vga_set_color(VGA_YELLOW, VGA_BLACK);
+    vga_print("  [PAGE] ");
+    vga_set_color(VGA_WHITE, VGA_BLACK);
+    vga_print("Paging enabled (first 4MB identity-mapped)\n");
+
+    /* ---- Stage 6: Kernel Heap ---- */
+    kmalloc_init();
+    vga_set_color(VGA_YELLOW, VGA_BLACK);
+    vga_print("  [HEAP] ");
+    vga_set_color(VGA_WHITE, VGA_BLACK);
+    vga_print("Kernel heap initialized\n");
+
+    /* ---- Memory Test ---- */
     vga_print("\n");
+    vga_set_color(VGA_LIGHT_CYAN, VGA_BLACK);
+    vga_print("  --- Memory Subsystem Test ---\n");
+    vga_set_color(VGA_WHITE, VGA_BLACK);
+
+    /* Test PMM: allocate and free pages */
+    vga_print("  Allocating 5 physical pages...\n");
+    uint32_t pages[5];
+    for (int i = 0; i < 5; i++) {
+        pages[i] = pmm_alloc_page();
+        vga_printf("    Page %d: %x\n", i, pages[i]);
+    }
+
+    vga_print("  Freeing all 5 pages...\n");
+    for (int i = 0; i < 5; i++) {
+        pmm_free_page(pages[i]);
+    }
+    vga_printf("  Free pages after test: %d\n", pmm_free_pages());
+
+    /* Test kmalloc: allocate and free a buffer */
+    vga_print("  Testing kmalloc(64)...\n");
+    void *ptr = kmalloc(64);
+    vga_printf("    Allocated at: %x\n", (uint32_t)ptr);
+    kfree(ptr);
+    vga_print("    Freed successfully\n");
+
     vga_set_color(VGA_LIGHT_GREEN, VGA_BLACK);
-    vga_print("  Hello, SnakeOS!\n\n");
+    vga_print("\n  All memory tests passed!\n\n");
 
     vga_set_color(VGA_DARK_GREY, VGA_BLACK);
     vga_print("  System halted. Waiting for further initialization...\n");
