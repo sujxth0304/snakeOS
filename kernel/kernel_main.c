@@ -11,6 +11,10 @@
 
 #include "vga.h"
 #include "gdt.h"
+#include "idt.h"
+#include "pic.h"
+#include "pit.h"
+#include "keyboard.h"
 #include "multiboot.h"
 #include "pmm.h"
 #include "paging.h"
@@ -31,6 +35,21 @@ void kernel_main(uint32_t magic, uint32_t *mboot) {
     /* ---- Stage 2: Global Descriptor Table ---- */
     gdt_init();
 
+    /* ---- Stage 3: Interrupt Descriptor Table ---- */
+    idt_init();
+
+    /* ---- Stage 4: PIC — remap IRQs to IDT 32–47 ---- */
+    pic_init();
+
+    /* ---- Stage 5: PIT — 100Hz scheduler tick ---- */
+    pit_init();
+
+    /* ---- Stage 6: Keyboard driver ---- */
+    keyboard_init();
+
+    /* Enable hardware interrupts */
+    __asm__ volatile("sti");
+
     /* ---- Boot Banner ---- */
     vga_set_color(VGA_LIGHT_GREEN, VGA_BLACK);
     vga_print("\n");
@@ -42,7 +61,7 @@ void kernel_main(uint32_t magic, uint32_t *mboot) {
     vga_print("\n");
 
     vga_set_color(VGA_LIGHT_CYAN, VGA_BLACK);
-    vga_print("  SnakeOS v0.2 — x86 Hobby Kernel\n");
+    vga_print("  SnakeOS v0.3 — x86 Hobby Kernel\n");
     vga_print("  ================================\n\n");
 
     /* ---- System initialization messages ---- */
@@ -61,7 +80,27 @@ void kernel_main(uint32_t magic, uint32_t *mboot) {
     vga_set_color(VGA_WHITE, VGA_BLACK);
     vga_print("Global Descriptor Table loaded (5 entries)\n");
 
-    /* ---- Stage 3: Verify Multiboot ---- */
+    vga_set_color(VGA_YELLOW, VGA_BLACK);
+    vga_print("  [IDT ] ");
+    vga_set_color(VGA_WHITE, VGA_BLACK);
+    vga_print("Interrupt Descriptor Table loaded (256 entries)\n");
+
+    vga_set_color(VGA_YELLOW, VGA_BLACK);
+    vga_print("  [PIC ] ");
+    vga_set_color(VGA_WHITE, VGA_BLACK);
+    vga_print("8259 PIC remapped (IRQs 0-15 -> IDT 32-47)\n");
+
+    vga_set_color(VGA_YELLOW, VGA_BLACK);
+    vga_print("  [PIT ] ");
+    vga_set_color(VGA_WHITE, VGA_BLACK);
+    vga_printf("PIT configured at %d Hz (timer tick active)\n", PIT_FREQUENCY);
+
+    vga_set_color(VGA_YELLOW, VGA_BLACK);
+    vga_print("  [KBD ] ");
+    vga_set_color(VGA_WHITE, VGA_BLACK);
+    vga_print("PS/2 keyboard driver ready\n");
+
+    /* ---- Verify Multiboot ---- */
     vga_set_color(VGA_YELLOW, VGA_BLACK);
     vga_print("  [MBOT] ");
     vga_set_color(VGA_WHITE, VGA_BLACK);
@@ -73,7 +112,7 @@ void kernel_main(uint32_t magic, uint32_t *mboot) {
         vga_set_color(VGA_WHITE, VGA_BLACK);
     }
 
-    /* ---- Stage 4: Physical Memory Manager ---- */
+    /* ---- Physical Memory Manager ---- */
     pmm_init(mboot_info);
     vga_set_color(VGA_YELLOW, VGA_BLACK);
     vga_print("  [PMM ] ");
@@ -82,14 +121,14 @@ void kernel_main(uint32_t magic, uint32_t *mboot) {
                pmm_free_pages(), pmm_total_pages(),
                pmm_free_pages() * 4);
 
-    /* ---- Stage 5: Paging ---- */
+    /* ---- Paging ---- */
     paging_init();
     vga_set_color(VGA_YELLOW, VGA_BLACK);
     vga_print("  [PAGE] ");
     vga_set_color(VGA_WHITE, VGA_BLACK);
     vga_print("Paging enabled (first 4MB identity-mapped)\n");
 
-    /* ---- Stage 6: Kernel Heap ---- */
+    /* ---- Kernel Heap ---- */
     kmalloc_init();
     vga_set_color(VGA_YELLOW, VGA_BLACK);
     vga_print("  [HEAP] ");
@@ -126,8 +165,9 @@ void kernel_main(uint32_t magic, uint32_t *mboot) {
     vga_set_color(VGA_LIGHT_GREEN, VGA_BLACK);
     vga_print("\n  All memory tests passed!\n\n");
 
-    vga_set_color(VGA_DARK_GREY, VGA_BLACK);
-    vga_print("  System halted. Waiting for further initialization...\n");
+    vga_set_color(VGA_LIGHT_CYAN, VGA_BLACK);
+    vga_print("\n  Interrupts active. Type on your keyboard:\n  > ");
+    vga_set_color(VGA_WHITE, VGA_BLACK);
 
     /* ---- Idle loop ---- */
     for (;;) {
