@@ -17,6 +17,9 @@ SECTIONS
     /* Start at 1MB — standard kernel load address above BIOS/real-mode area */
     . = 1M;
 
+    /* Export kernel start address for the PMM */
+    __kernel_start = .;
+
     /* Code section */
     .text ALIGN(4K) :
     {
@@ -42,4 +45,7 @@ SECTIONS
         *(COMMON)
         *(.bss)
     }
+
+    /* Export kernel end address for the PMM */
+    __kernel_end = .;
 }
