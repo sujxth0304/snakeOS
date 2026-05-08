@@ -15,7 +15,6 @@
 ![Platform](https://img.shields.io/badge/Platform-x86%20(32--bit)-orange)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 
-*Built from zero to prove deep systems knowledge. Every line is hand-written, every concept is interview-defensible.*
 
 </div>
 
