@@ -10,6 +10,7 @@
  */
 
 #include "vga.h"
+#include "gdt.h"
 
 /*
  * kernel_main — Primary kernel initialization routine
@@ -24,6 +25,9 @@ void kernel_main(uint32_t magic, uint32_t *mboot) {
 
     /* ---- Stage 1: VGA Text Driver ---- */
     vga_init();
+
+    /* ---- Stage 2: Global Descriptor Table ---- */
+    gdt_init();
 
     /* ---- Boot Banner ---- */
     vga_set_color(VGA_LIGHT_GREEN, VGA_BLACK);
@@ -49,6 +53,11 @@ void kernel_main(uint32_t magic, uint32_t *mboot) {
     vga_print("  [VGA ] ");
     vga_set_color(VGA_WHITE, VGA_BLACK);
     vga_print("Text mode driver initialized (80x25)\n");
+
+    vga_set_color(VGA_YELLOW, VGA_BLACK);
+    vga_print("  [GDT ] ");
+    vga_set_color(VGA_WHITE, VGA_BLACK);
+    vga_print("Global Descriptor Table loaded (5 entries)\n");
 
     vga_set_color(VGA_YELLOW, VGA_BLACK);
     vga_print("  [INFO] ");
